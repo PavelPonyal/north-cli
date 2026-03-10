@@ -31,7 +31,7 @@ export interface MonitoringErrorsResponse {
   timestamp: string;
 }
 
-const DEFAULT_API_URL = process.env.NORTH_API_URL || 'http://localhost:8787';
+const DEFAULT_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8787';
 
 /**
  * Fetches the current health status of the monitoring system
