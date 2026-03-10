@@ -11,3 +11,17 @@ coverage/
 *.exe
 *.sqlite-wal
 *.tar
+*.tar.gz
+*.png
+*.ps1
+output/
+.playwright-cli/
+Caddyfile*
+check-*.sh
+complete-*.sh
+production-*.sh
+update-*.sh
+install-*.sh
+direct-*.sh
+north-simple.js
+agent-core-package.json
