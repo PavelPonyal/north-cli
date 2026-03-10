@@ -1,0 +1,87 @@
+name: AI Health Check
+
+on:
+  schedule:
+    # Run every 15 minutes
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    # Allow manual trigger
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start backend
+        run: |
+          npm run dev:backend &
+          BACKEND_PID=$!
+          echo "BACKEND_PID=$BACKEND_PID" >> $GITHUB_ENV
+          sleep 5
+
+      - name: Check models endpoint
+        run: |
+          RESPONSE=$(curl -s http://localhost:8787/models)
+          echo "Models endpoint response: $RESPONSE"
+
+          # Verify all 4 models are listed
+          echo "$RESPONSE" | jq -e '.models | length == 4' || exit 1
+          echo "$RESPONSE" | jq -e '.models | contains(["claude-opus-4.6"])' || exit 1
+          echo "$RESPONSE" | jq -e '.models | contains(["claude-haiku-4.5"])' || exit 1
+          echo "$RESPONSE" | jq -e '.models | contains(["claude-sonnet-4.5"])' || exit 1
+          echo "$RESPONSE" | jq -e '.models | contains(["claude-sonnet-4.5-thinking"])' || exit 1
+
+      - name: Test Claude API connectivity
+        if: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          # Test Haiku model
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST https://api.anthropic.com/v1/messages \
+            -H "Content-Type: application/json" \
+            -H "x-api-key: $ANTHROPIC_API_KEY" \
+            -H "anthropic-version: 2023-06-01" \
+            -d '{
+              "model": "claude-haiku-4.5",
+              "max_tokens": 10,
+              "messages": [{"role": "user", "content": "test"}]
+            }')
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | head -n-1)
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "❌ Claude API health check failed with status $HTTP_CODE"
+            echo "$BODY"
+            exit 1
+          fi
+
+          echo "✅ Claude API is healthy"
+
+      - name: Stop backend
+        if: always()
+        run: |
+          if [ ! -z "$BACKEND_PID" ]; then
+            kill $BACKEND_PID || true
+          fi
+
+      - name: Report status
+        if: always()
+        run: |
+          if [ "${{ job.status }}" == "success" ]; then
+            echo "✅ All AI models are healthy"
+          else
+            echo "❌ AI health check failed"
+          fi
