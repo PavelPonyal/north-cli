@@ -1,0 +1,90 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            set -e
+
+            # Navigate to project directory
+            cd /opt/north
+
+            # Store current commit for rollback
+            PREVIOUS_COMMIT=$(git rev-parse HEAD)
+            echo "Previous commit: $PREVIOUS_COMMIT"
+
+            # Pull latest changes
+            git fetch origin main
+            git reset --hard origin/main
+
+            # Install dependencies
+            npm ci
+
+            # Build project
+            npm run build
+
+            # Restart services
+            sudo systemctl restart north-backend
+            sudo systemctl restart north-site
+
+            # Wait for services to start
+            sleep 10
+
+            # Smoke test - check if backend is responding
+            if ! curl -f http://localhost:8787/health > /dev/null 2>&1; then
+              echo "Smoke test failed - backend not responding"
+
+              # Rollback to previous commit
+              git reset --hard $PREVIOUS_COMMIT
+              npm ci
+              npm run build
+              sudo systemctl restart north-backend
+              sudo systemctl restart north-site
+
+              echo "Rolled back to commit: $PREVIOUS_COMMIT"
+              exit 1
+            fi
+
+            # Check if site is responding
+            if ! curl -f http://localhost:3000 > /dev/null 2>&1; then
+              echo "Smoke test failed - site not responding"
+
+              # Rollback
+              git reset --hard $PREVIOUS_COMMIT
+              npm ci
+              npm run build
+              sudo systemctl restart north-backend
+              sudo systemctl restart north-site
+
+              echo "Rolled back to commit: $PREVIOUS_COMMIT"
+              exit 1
+            fi
+
+            echo "Deployment successful!"
+
+      - name: Notify deployment status
+        if: always()
+        run: |
+          if [ "${{ job.status }}" == "success" ]; then
+            echo "✅ Deployment successful"
+          else
+            echo "❌ Deployment failed and rolled back"
+          fi
