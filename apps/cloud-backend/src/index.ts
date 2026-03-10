@@ -486,8 +486,39 @@ app.post("/gateway/chat", async (request, reply) => {
     tools?: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }>;
   };
 
+  // Validate required fields
+  if (!payload.messages) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: "missing_required_field",
+      message: "messages field is required",
+    };
+  }
+
+  // Validate messages array is not empty
+  if (!Array.isArray(payload.messages) || payload.messages.length === 0) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: "invalid_messages",
+      message: "messages must be a non-empty array",
+    };
+  }
+
   const model = String(payload.model ?? "claude-sonnet-4.5");
-  const cost = MODEL_TOKEN_COSTS[model] ?? 1;
+  
+  // Validate model is supported
+  if (!MODEL_TOKEN_COSTS[model]) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: "invalid_model",
+      message: `Model "${model}" is not supported. Supported models: ${Object.keys(MODEL_TOKEN_COSTS).join(", ")}`,
+    };
+  }
+
+  const cost = MODEL_TOKEN_COSTS[model];
   if (user.plan !== "pro" && user.trialTokensRemaining < cost) {
     reply.code(402);
     return {
