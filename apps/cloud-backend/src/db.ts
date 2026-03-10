@@ -260,6 +260,9 @@ export class CloudDatabase {
           remaining,
           userId,
         });
+
+      // Log billing history
+      this.logBillingHistory(userId, model, cost, remaining);
     }
 
     const latest = this.getRequiredUserById(userId);
@@ -269,6 +272,55 @@ export class CloudDatabase {
       remaining: latest.trialTokensRemaining,
       total: latest.trialTokensTotal,
     };
+  }
+
+  public logBillingHistory(userId: string, model: string, cost: number, remainingTokens: number): void {
+    this.db
+      .prepare(
+        `
+          INSERT INTO billing_history (id, user_id, model, cost, remaining_tokens, created_at)
+          VALUES ($id, $userId, $model, $cost, $remainingTokens, $createdAt)
+        `,
+      )
+      .run({
+        id: `bill_${randomUUID()}`,
+        userId,
+        model,
+        cost,
+        remainingTokens,
+        createdAt: new Date().toISOString(),
+      });
+  }
+
+  public getBillingHistory(userId: string, limit = 100): unknown[] {
+    const rows = this.db
+      .prepare(
+        `
+          SELECT id, model, cost, remaining_tokens, created_at
+          FROM billing_history
+          WHERE user_id = $userId
+          ORDER BY created_at DESC
+          LIMIT $limit
+        `,
+      )
+      .all({
+        userId,
+        limit,
+      }) as Array<{
+        id: string;
+        model: string;
+        cost: number;
+        remaining_tokens: number;
+        created_at: string;
+      }>;
+
+    return rows.map((row) => ({
+      id: row.id,
+      model: row.model,
+      cost: row.cost,
+      remainingTokens: row.remaining_tokens,
+      createdAt: row.created_at,
+    }));
   }
 
   public listSessions(userId: string): unknown[] {
@@ -453,6 +505,19 @@ export class CloudDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_monitoring_events_created_at ON monitoring_events(created_at);
       CREATE INDEX IF NOT EXISTS idx_monitoring_events_severity ON monitoring_events(severity);
+
+      CREATE TABLE IF NOT EXISTS billing_history (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        model TEXT NOT NULL,
+        cost INTEGER NOT NULL,
+        remaining_tokens INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_billing_history_user_id ON billing_history(user_id);
+      CREATE INDEX IF NOT EXISTS idx_billing_history_created_at ON billing_history(created_at);
     `);
   }
 

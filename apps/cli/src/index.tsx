@@ -107,7 +107,51 @@ program
 program
   .command("billing")
   .description("Fetch the managed billing status and current trial balance.")
-  .action(async () => {
+  .option("--history", "show billing history")
+  .option("--limit <limit>", "number of history entries to show", "20")
+  .action(async (options: { history?: boolean; limit?: string }) => {
+    if (options.history) {
+      const config = await loadConfig();
+      const backendUrl = config.sync.backendUrl || DEFAULT_BACKEND_URL;
+      const token = await secretStore.getSecret("managed", "access-token");
+
+      if (!token) {
+        throw new Error("No managed account is configured. Run 'north login' first.");
+      }
+
+      const response = await fetch(`${backendUrl}/billing/history?limit=${options.limit}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch billing history: ${response.status}`);
+      }
+
+      const data = await response.json() as { history: Array<{ id: string; model: string; cost: number; remainingTokens: number; createdAt: string }>; count: number };
+
+      if (data.count === 0) {
+        process.stdout.write("No billing history found.\n");
+        return;
+      }
+
+      process.stdout.write(`\nBilling History (${data.count} entries):\n\n`);
+      process.stdout.write("Date                 Model                          Cost  Remaining\n");
+      process.stdout.write("─────────────────────────────────────────────────────────────────────\n");
+
+      for (const entry of data.history) {
+        const date = new Date(entry.createdAt).toLocaleString();
+        const model = entry.model.padEnd(30);
+        const cost = String(entry.cost).padStart(4);
+        const remaining = String(entry.remainingTokens).padStart(9);
+        process.stdout.write(`${date}  ${model}  ${cost}  ${remaining}\n`);
+      }
+
+      process.stdout.write("\n");
+      return;
+    }
+
     const billing = await syncManagedBillingStatus();
     if (!billing) {
       throw new Error("No managed account is configured.");

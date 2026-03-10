@@ -188,6 +188,22 @@ app.get("/billing/status", async (request, reply) => {
   };
 });
 
+app.get("/billing/history", async (request, reply) => {
+  const user = requireUser(request.headers.authorization, reply);
+  if (!user) {
+    return reply;
+  }
+
+  const query = request.query as { limit?: string };
+  const limit = query.limit ? Number(query.limit) : 100;
+  const history = database.getBillingHistory(user.id, limit);
+
+  return {
+    history,
+    count: history.length,
+  };
+});
+
 app.get("/auth/start", async (request, reply) => {
   const query = request.query as {
     redirect_uri?: string;
