@@ -1,0 +1,16 @@
+[Unit]
+Description=North AI cloud backend
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/north
+EnvironmentFile=/opt/north/.env.production
+ExecStart=/usr/bin/node /opt/north/apps/cloud-backend/dist/index.js
+Restart=always
+RestartSec=3
+User=root
+Group=root
+
+[Install]
+WantedBy=multi-user.target

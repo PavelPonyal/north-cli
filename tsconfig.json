@@ -1,0 +1,23 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/site-shared"
+    },
+    {
+      "path": "./packages/provider-layer"
+    },
+    {
+      "path": "./packages/agent-core"
+    },
+    {
+      "path": "./apps/site"
+    },
+    {
+      "path": "./apps/cloud-backend"
+    },
+    {
+      "path": "./apps/cli"
+    }
+  ]
+}

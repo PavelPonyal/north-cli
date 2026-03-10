@@ -1,0 +1,42 @@
+{
+  email admin@northai.ru
+}
+
+www.northai.ru {
+  redir https://northai.ru{uri}
+}
+
+northai.ru {
+  encode zstd gzip
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Frame-Options "DENY"
+  }
+
+  @backend_paths {
+    path /auth*
+    path /signup
+    path /signin
+  }
+  reverse_proxy @backend_paths 127.0.0.1:8787
+
+  root * /opt/north/apps/site/dist
+  try_files {path} /index.html
+  file_server
+}
+
+app.northai.ru, api.northai.ru {
+  encode zstd gzip
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Frame-Options "DENY"
+  }
+
+  reverse_proxy 127.0.0.1:8787
+}

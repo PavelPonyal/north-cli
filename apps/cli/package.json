@@ -1,0 +1,23 @@
+{
+  "name": "@north/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "north": "./dist/index.js",
+    "agentctl": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "tsx src/index.tsx"
+  },
+  "dependencies": {
+    "@north/agent-core": "0.1.0",
+    "@north/provider-layer": "0.1.0",
+    "@inquirer/prompts": "^7.8.4",
+    "blessed": "^0.1.81",
+    "commander": "^14.0.1",
+    "ink": "^6.0.1",
+    "open": "^10.2.0",
+    "react": "^19.1.1"
+  }
+}

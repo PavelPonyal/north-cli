@@ -1,0 +1,23 @@
+{
+  "name": "@north/agent-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@north/provider-layer": "0.1.0",
+    "diff": "^8.0.2",
+    "ignore": "^7.0.5",
+    "keytar": "^7.9.0"
+  }
+}
