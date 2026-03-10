@@ -23,6 +23,7 @@
     "release:npm": "node scripts/release-npm.mjs",
     "update:linked": "node scripts/update-linked-install.mjs",
     "test": "vitest run",
+    "test:ai": "npm test --workspace @north/ai-integration-tests",
     "typecheck": "tsc -b --pretty false"
   },
   "devDependencies": {
