@@ -18,6 +18,7 @@
     "dev:cli": "tsx apps/cli/src/index.tsx",
     "dev:backend": "tsx watch apps/cloud-backend/src/index.ts",
     "dev:site": "npm run dev --workspace @north/site",
+    "dev:monitoring": "npm run dev --workspace @north/monitoring",
     "install:north": "node scripts/install-local.mjs",
     "install:north:global": "node scripts/install-global-release.mjs",
     "release:npm": "node scripts/release-npm.mjs",
