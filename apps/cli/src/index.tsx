@@ -312,6 +312,48 @@ program
   });
 
 program
+  .command("logs")
+  .description("View session logs for debugging.")
+  .argument("[sessionId]", "session ID to view logs for (defaults to most recent)")
+  .option("--limit <limit>", "number of log entries to show", "50")
+  .action(async (sessionId: string | undefined, options: { limit?: string }) => {
+    if (!sessionId) {
+      // Get most recent session
+      const sessions = await runtime.listSessions();
+      if (sessions.length === 0) {
+        process.stdout.write("No sessions found.\n");
+        return;
+      }
+
+      const mostRecent = sessions[0];
+      if (!mostRecent) {
+        process.stdout.write("No sessions found.\n");
+        return;
+      }
+
+      sessionId = mostRecent.id;
+      process.stdout.write(`Showing logs for most recent session: ${sessionId}\n\n`);
+    }
+
+    const session = await runtime.resumeSession(sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${sessionId}`);
+    }
+
+    process.stdout.write(`Session: ${session.id}\n`);
+    process.stdout.write(`Workspace: ${session.workspaceRoot}\n`);
+    process.stdout.write(`Created: ${session.createdAt}\n`);
+    process.stdout.write(`Updated: ${session.updatedAt}\n`);
+    process.stdout.write(`Provider: ${session.providerId || 'default'}\n`);
+    process.stdout.write(`Model: ${session.model || 'default'}\n\n`);
+
+    // Show session as JSON for debugging
+    process.stdout.write("Session data:\n");
+    process.stdout.write(JSON.stringify(session, null, 2));
+    process.stdout.write("\n");
+  });
+
+program
   .command("config")
   .description("Inspect the current north config.")
   .action(async () => {
