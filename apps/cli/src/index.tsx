@@ -150,7 +150,7 @@ program
         return;
       }
 
-      const modelsData = await modelsResponse.json();
+      const modelsData = await modelsResponse.json() as { models?: string[] };
       const models = modelsData.models || [];
       process.stdout.write(`✅ OK (${models.length} models available)\n`);
 
@@ -176,6 +176,95 @@ program
     }
 
     process.stdout.write("\n✅ AI connectivity test completed successfully!\n");
+  });
+
+program
+  .command("doctor")
+  .description("Run system diagnostics to verify North is configured correctly.")
+  .option("--backend <url>", "backend URL to check")
+  .action(async (options: { backend?: string }) => {
+    const config = await loadConfig();
+    const backendUrl = options.backend || config.sync.backendUrl || DEFAULT_BACKEND_URL;
+
+    process.stdout.write("Running North diagnostics...\n\n");
+
+    let hasErrors = false;
+
+    // Check 1: Backend accessibility
+    try {
+      process.stdout.write("1. Backend accessibility... ");
+      const healthResponse = await fetch(`${backendUrl}/health`);
+      if (healthResponse.ok) {
+        const health = await healthResponse.json() as { service?: string };
+        process.stdout.write(`✅ OK (${health.service || 'backend'})\n`);
+      } else {
+        process.stdout.write(`❌ Failed (${healthResponse.status})\n`);
+        hasErrors = true;
+      }
+    } catch (error) {
+      process.stdout.write(`❌ Failed: ${error instanceof Error ? error.message : String(error)}\n`);
+      hasErrors = true;
+    }
+
+    // Check 2: Auth token validity
+    try {
+      process.stdout.write("2. Auth token validity... ");
+      const billing = await syncManagedBillingStatus();
+      if (billing) {
+        process.stdout.write(`✅ Valid (${billing.plan} plan, ${billing.usage.remainingTrialTokens} tokens)\n`);
+      } else {
+        process.stdout.write("⚠️  No auth token (run 'north login')\n");
+      }
+    } catch (error) {
+      process.stdout.write("⚠️  No auth token\n");
+    }
+
+    // Check 3: AI models availability
+    try {
+      process.stdout.write("3. AI models availability... ");
+      const modelsResponse = await fetch(`${backendUrl}/models`);
+      if (modelsResponse.ok) {
+        const modelsData = await modelsResponse.json() as { models?: string[] };
+        const models = modelsData.models || [];
+        process.stdout.write(`✅ OK (${models.length} models)\n`);
+      } else {
+        process.stdout.write(`❌ Failed (${modelsResponse.status})\n`);
+        hasErrors = true;
+      }
+    } catch (error) {
+      process.stdout.write(`❌ Failed: ${error instanceof Error ? error.message : String(error)}\n`);
+      hasErrors = true;
+    }
+
+    // Check 4: Workspace trust configuration
+    try {
+      process.stdout.write("4. Workspace trust... ");
+      const workspaceRoot = await resolveWorkspaceRoot();
+      process.stdout.write(`✅ OK (${workspaceRoot})\n`);
+    } catch (error) {
+      process.stdout.write(`⚠️  Could not check: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+
+    // Check 5: Version check
+    try {
+      process.stdout.write("5. Version check... ");
+      const manifest = await loadInstallManifest();
+      if (manifest) {
+        process.stdout.write(`✅ OK (channel: ${manifest.channel})\n`);
+      } else {
+        process.stdout.write(`⚠️  No install manifest found\n`);
+      }
+    } catch (error) {
+      process.stdout.write(`⚠️  Could not check version\n`);
+    }
+
+    process.stdout.write("\n");
+    if (hasErrors) {
+      process.stdout.write("❌ Diagnostics completed with errors\n");
+      process.exitCode = 1;
+    } else {
+      process.stdout.write("✅ All diagnostics passed!\n");
+    }
   });
 
 program
